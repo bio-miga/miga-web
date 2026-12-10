@@ -8,7 +8,7 @@ class QueryDataset < ApplicationRecord
   validates :project_id, presence: true
   validates :name, presence: true, miga_name: true,
     uniqueness: { scope: :user }
-  validates :input_file, presence: true
+  validates :input_file, presence: true, on: :create
   validates :input_type, presence: true,
     inclusion: { in: %w(raw_reads trimmed_fasta assembly) }
   before_create :create_miga_dataset
@@ -173,9 +173,17 @@ class QueryDataset < ApplicationRecord
     raise err if err
     query_project_miga.load
   ensure
-    # Empty input files
+    # The content is already in the MiGA project (or the import failed), so
+    # remove the uploaded files and their (now empty) directories. Note that
+    # at this point (+before_create+) the files are still in the CarrierWave
+    # cache, so with the files gone CarrierWave skips storing them on commit
     [input_file, input_file_2].each do |i|
-      File.open(i.path, 'r'){ |fh| fh.print '' } unless i.path.nil?
+      next if i.nil? || i.path.nil?
+      File.delete(i.path) if File.exist?(i.path)
+      dir = File.dirname(i.path)
+      Dir.rmdir(dir) if Dir.exist?(dir) && Dir.empty?(dir)
+    rescue SystemCallError => e
+      Rails.logger.warn("Could not clean upload #{i.path}: #{e.message}")
     end
   end
 end

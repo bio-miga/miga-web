@@ -56,6 +56,10 @@ group :development, :test do
   # gem 'byebug'
   gem 'simplecov', '~> 0.21'
   gem 'codeclimate-test-reporter', '~> 1.0'
+  # Rails 6.1's test runner is incompatible with minitest 6
+  gem 'minitest', '< 6'
+  # No longer a default gem in Ruby 3.4, but Rails 6.1's test helpers need it
+  gem 'drb'
 end
 
 group :development do
