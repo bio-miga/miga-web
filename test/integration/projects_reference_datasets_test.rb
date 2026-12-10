@@ -6,7 +6,10 @@ class ProjectsReferenceDatasetsTest < ActionDispatch::IntegrationTest
     $tmp = Dir.mktmpdir
     ENV["MIGA_HOME"] = $tmp
     FileUtils.touch("#{ENV["MIGA_HOME"]}/.miga_rc")
-    FileUtils.touch("#{ENV["MIGA_HOME"]}/.miga_daemon.json")
+    FileUtils.cp(
+      Rails.root.join("test", "daemon", "daemon.json"),
+      "#{ENV["MIGA_HOME"]}/.miga_daemon.json"
+    )
     # Setup Web
     Settings.miga_projects = Rails.root.join("tmp").to_s
     @admin = users(:michael)
@@ -30,19 +33,20 @@ class ProjectsReferenceDatasetsTest < ActionDispatch::IntegrationTest
     get project_reference_datasets_path(@project)
     assert_template "projects/reference_datasets"
     assert_select "ul.pagination"
-    assert_select "ol.datasets li", count: 10
-    assert_select "ol.datasets li#dataset-vaz_1 span.name",
-      /#{@project.code}\s+\|\s+vaz 1/
-    assert_select "ol.datasets li span.timestamp",
-      /Updated/, count: 30
+    assert_select ".dataset-list .card-dataset", count: 10
+    assert_select ".card-dataset .dataset-name a[href=?]",
+      reference_dataset_path(@project, "vaz_1"), text: "vaz 1"
+    assert_select ".dataset-list .card-dataset .timestamp", count: 10
   end
 
   test "should get last page" do
     log_in_as @user
-    get project_reference_datasets_path(@project), {page: 4}
+    get project_reference_datasets_path(@project), params: { page: 4 }
     assert_template "projects/reference_datasets"
     assert_select "ul.pagination"
-    assert_select "ol.datasets li", count: 10
+    assert_select ".dataset-list .card-dataset", count: 10
+    assert_select ".card-dataset .dataset-name a[href=?]",
+      reference_dataset_path(@project, "vaz_31"), text: "vaz 31"
   end
 
 end

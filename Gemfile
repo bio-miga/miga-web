@@ -62,6 +62,11 @@ group :development, :test do
   gem 'drb'
 end
 
+group :test do
+  # assert_template and assigns, extracted from Rails 5
+  gem 'rails-controller-testing', '~> 1.0'
+end
+
 group :development do
   # Access an IRB console on exception pages or by using <%= console %> in views
   gem 'web-console', '~> 4.1'
