@@ -75,11 +75,14 @@ Rails.application.configure do
   }
   config.action_mailer.delivery_method = :smtp
   config.action_mailer.smtp_settings = {
-    address:              Rails.application.credentials.dig(:smtp, :address),
-    port:                 587,
+    address:              ENV['SMTP_ADDRESS'].presence ||
+                            Rails.application.credentials.dig(:smtp, :address),
+    port:                 ENV.fetch('SMTP_PORT', 587).to_i,
     domain:               'microbial-genomes.org',
-    user_name:            Rails.application.credentials.dig(:smtp, :username),
-    password:             Rails.application.credentials.dig(:smtp, :password),
+    user_name:            ENV['SMTP_USERNAME'].presence ||
+                            Rails.application.credentials.dig(:smtp, :username),
+    password:             ENV['SMTP_PASSWORD'].presence ||
+                            Rails.application.credentials.dig(:smtp, :password),
     authentication:       'plain',
     enable_starttls_auto: true
   }
