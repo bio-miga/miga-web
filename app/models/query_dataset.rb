@@ -99,15 +99,42 @@ class QueryDataset < ApplicationRecord
     !!(miga.metadata[:run_mytaxa_scan] || !miga.result(:mytaxa_scan).nil?)
   end
 
-  # Tells MiGA to process MyTaxa scan for the dataset.
+  # Tells MiGA to process MyTaxa scan for the dataset. It can be called
+  # again on a dataset that was flagged but never processed, to re-queue it.
+  # Returns +true+ if the dataset was (re-)queued, +false+ otherwise.
   def run_mytaxa_scan!
-    return if run_mytaxa_scan?
+    return false if miga.nil? || miga.is_multi?
+    return false unless miga.result(:mytaxa_scan).nil?
+
     miga.metadata[:run_mytaxa_scan] = true
-    miga.metadata[:status] = nil
     miga.save
+    reactivate_after_errors!
+    # The MiGA lair (with --ignore-complete) skips projects with no
+    # 'incomplete' dataset, so the status must be recalculated, not unset
+    miga.recalculate_status
     miga.project.save! # touch
     update_attribute(:complete, false) if complete
     update_attribute(:complete_new, false) if complete_new
+    true
+  end
+
+  # Checks if the dataset was inactivated by MiGA after too many failed
+  # attempts at a step (as opposed to inactivated for any other reason).
+  def inactive_by_errors?
+    return false if miga.nil? || miga.active?
+
+    miga.metadata[:warn].to_s.match?(/\AInactive: Too many errors/)
+  end
+
+  # Checks if MyTaxa scan was requested but the dataset is not queued for it,
+  # i.e., the MiGA lair will never pick it up. See +run_mytaxa_scan!+.
+  def mytaxa_scan_stuck?
+    return false if miga.nil? || miga.is_multi?
+    return false unless miga.metadata[:run_mytaxa_scan]
+    return false unless miga.result(:mytaxa_scan).nil?
+    return true if inactive_by_errors?
+
+    miga.active? && miga.metadata[:status] != 'incomplete'
   end
 
   # Checks if Distances is not scheduled yet.
@@ -152,6 +179,13 @@ class QueryDataset < ApplicationRecord
   end
 
   private
+
+  # Reactivates the dataset if (and only if) it was inactivated by errors.
+  # MiGA's default +on_activate+ hook also clears the per-step retry
+  # counters (_try_<task>), so it is not inactivated again right away
+  def reactivate_after_errors!
+    miga.activate! if inactive_by_errors?
+  end
 
   def create_miga_dataset
     # Don't do anything if it already exists
